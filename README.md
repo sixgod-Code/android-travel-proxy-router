@@ -1,6 +1,6 @@
 # 把 Root 安卓手机变成随身透明代理路由器 (`android-travel-proxy-router`)
 
-> **纯中文小白保姆级实战手册 · 流量原理全图解 + 从 0 安装部署 + 零泄露核验 + 8 大真实踩坑速查**
+> **纯中文小白保姆级实战手册 · 流量原理全图解 + 从 0 安装部署 + 零泄露核验 + 10 大真实踩坑速查**
 > 适用环境：Android 10–16 已 Root 手机（Magisk / KernelSU / APatch）+ `FlClash`（Mihomo 内核）+ `Mygod/VPNHotspot`
 
 ---
@@ -183,7 +183,7 @@ cmd appops set be.mygod.vpnhotspot RUN_IN_BACKGROUND allow
 
 ---
 
-### Step 4：外出 3 种实战用法（按场景直接挑一个用）
+### Step 4：4 种实战用法（按场景直接挑一个用）
 
 #### 场景 ① 酒店 / 咖啡厅有 Wi-Fi（⭐ 最常用 · 无视 AP 隔离 · 只认证一次）
 
@@ -210,6 +210,18 @@ cmd appops set be.mygod.vpnhotspot RUN_IN_BACKGROUND allow
 2. 打开 **FlClash** 启动代理；
 3. 打开 **VPN Hotspot** → 把 **`rndis0`（USB 网络共享）** 后面的开关拨开；
 4. 笔记本插线即翻墙——哪怕是**公司锁死管理员权限、不让装任何代理软件的办公电脑**也能直接丝滑访问外网！
+
+#### 场景 ④ 家里已有旁路由（OpenClash / HomeProxy）：不开 FlClash 秒变临时透明代理热点（零双层套娃）
+
+如果手机在家平时连着**网关指向旁路由**的 Wi-Fi，临时有访客手机、Switch、电视盒等不方便手动改网关/DNS 的设备想访问外网，**完全不需要打开手机上的 FlClash**（避免“手机 FlClash + 家里旁路由”双层代理套娃）：
+
+* **路径 A（最简 · 无需开定位、无需开 VPN Hotspot）**：前提是手机支持 `STA + AP` 并发且**未开启飞行模式** → 直接打开手机系统自带的 **「个人热点」**，下联设备连上即可。
+* **路径 B（手机插海外卡长期开着飞行模式，系统个人热点被置灰时）**：开启系统定位 → 打开 `VPN Hotspot` 的 **「中继器 (Repeater)」**（保持默认的回退上游 `Fallback = 系统默认网络`，不要禁用）。
+
+两种路径的数据流向完全一致：
+> 下联设备 → 连手机热点/中继 → 手机 NAT 伪装成自身局域网 IP → 经 `wlan0` 发往家里旁路由网关 → 自动继承旁路由透明分流与 DNS 劫持访问外网。
+
+> **前提提醒**：手机必须保持连接家里指向旁路由的 Wi-Fi（不要切换到蜂窝移动数据），且 `VPN Hotspot` 未手动关闭回退上游（Fallback）。
 
 ---
 
@@ -263,7 +275,7 @@ cmd appops set be.mygod.vpnhotspot RUN_IN_BACKGROUND allow
 
 ---
 
-## 五、高频踩坑与排障速查表（8 大真实坑点）
+## 五、高频踩坑与排障速查表（10 大真实坑点）
 
 | # | 现象 | 根因 | 解决办法 |
 | :-: | :--- | :--- | :--- |
@@ -274,7 +286,9 @@ cmd appops set be.mygod.vpnhotspot RUN_IN_BACKGROUND allow
 | 5 | 开了「无线中继 (Repeater)」，但 iPhone Wi-Fi 列表搜不到 | ① 名字叫 `DIRECT-xx-机型名` 没注意；② 部分联发科/国产驱动的 5GHz P2P 广播不兼容 iOS 扫描 | 先尝试用 iPhone 相机直接**扫 VPN Hotspot 的二维码**；仍不行则改用**系统标准热点 `ap0` + VPN Hotspot 勾选 `ap0`** |
 | 6 | 手机一息屏，下联设备就断流或网速暴跌到几百 KB | ColorOS / MIUI 等国产系统 Doze 杀后台，或联发科 Wi-Fi 芯片休眠锁死 6Mbps | 按 Step 1 加电池白名单；若遇联发科息屏掉速问题，可参考本仓库 [`scripts/wifi_rx_guard_tether_safe.sh`](scripts/wifi_rx_guard_tether_safe.sh)（内置热点活跃检测，绝不在开中继时误重置 Wi-Fi 踢人下线） |
 | 7 | 酒店 Wi-Fi 连上去打不开认证页面 | 先开了代理再连酒店 Wi-Fi，导致 Captive Portal 域名被代理劫持 | **先关 FlClash → 手机连酒店 Wi-Fi 过网页认证 → 再开 FlClash → 最后开 VPN Hotspot** |
-| 8 | 点开「中继器」报错或没反应 | Android 12+ 启动 Wi-Fi Direct 需要打开系统「定位服务」并授予位置/附近设备权限 | 打开手机系统定位开关，在应用权限里给 `VPN Hotspot` 授予位置/附近设备权限 |
+| 8 | 点开「无线中继 (Repeater)」**必须打开系统定位**，关定位就报错或拉不起来 | 无线中继底层调用 Android Wi-Fi Direct（`WifiP2pManager`），Android 9+ 系统服务 `WifiP2pService` 把 P2P 建组与 MAC 扫描划为位置敏感接口，**关定位时系统直接拒绝 `createGroup()`**（并非 App 采集隐私） | ① 继续用中继器：打开系统定位开关并授予 `VPN Hotspot` 位置/附近设备权限；<br>② **免开定位替代**：若设备支持 `STA + AP` 并发，直接改用**系统自带「个人热点」**（需代理时再在 `VPN Hotspot` 中勾选 `ap0` 网卡），无需开定位 |
+| 9 | 手机支持 `STA + AP` 并发且连着 Wi-Fi，但系统自带**「个人热点」按钮是灰色的**点不了 | 手机开启了**飞行模式（`airplane_mode_on=1`）**，ColorOS / MIUI 等系统 UI 会强制置灰系统个人热点入口 | ① **想免开定位用标准热点**：关闭飞行模式即可立即解锁系统个人热点（建议同时关闭移动数据与数据漫游）；<br>② **插有外卡必须保持飞行模式防误漫游**：保持飞行模式，改用「开定位 + `VPN Hotspot` 无线中继」（P2P 不受飞行模式置灰限制） |
+| 10 | 闲置手机 7×24 插电挂机配合 Magisk **`ACC` 真旁路护电**时，电量偶发一路充到 100%，或切低上限后仍停在 100% 不掉电 | ① **切低上限后停在 100% 属于正常现象**：真旁路（`allow_idle_above_pcap=true`）停充后电池电流为 `0 mA`（`Not charging / Idle`），插电几乎不耗电；<br>② **偶发漏充到 100%**：`config.txt` 中 `chargingSwitch` 末尾**未加 `--` 锁定**，ACC 处于自动轮换模式，偶发电流读数波动会自动切到同目录无效节点（如 OPPO/OPLUS 驱动下的 `stop_charging_enable`） | ① 拔掉充电线放电到目标上限以下再插回即可重新锁区；<br>② 验证好真旁路有效开关后，务必用 **`--` 永久锁死开关**（如 OPPO/OPLUS 执行 `acc -s s="/sys/devices/virtual/oplus_chg/battery/mmi_charging_enable 1 0 --"`），禁止 ACC 自动换开关；排查时**切勿直接 `cat` 遍历整个厂商 `oplus_chg` sysfs 目录**，部分调试节点读取可能触发内核软重启 |
 
 ---
 
